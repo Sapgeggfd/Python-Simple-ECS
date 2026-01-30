@@ -1,29 +1,35 @@
-from typing import Any, Callable, Iterable, Type
+from typing import Callable, Iterable, Type
 
 from .component import Component
 from .entity import Entity, entities
 
 
-def system(
-    entity: Any | None = None,
-    with_components: Iterable[Type[Component[Any]]] = (),
-    without_components: Iterable[Type[Component[Any]]] = (),
+def system[T: Entity](
+    entity: Type[T],
+    with_components: Iterable[Type[Component]] = (),
+    without_components: Iterable[Type[Component]] = (),
 ):
-    def inner(func: Callable[..., Any]) -> Callable[..., Any]:
-        query: list[Entity[Any]] = []
-        for e in entities:
-            print(entity.__dict__)
+    def inner(func: Callable[..., None]) -> Callable[[], None]:
+        query: list[Entity] = []
 
-            print(e.base_entity_type, "----", entity)
-            if not e.base_entity_type == entity:
-                print("asd")
+        for e in entities:
+            # If not the type of the entity to query for skip
+            if not type(e) == entity:
                 continue
-            if bool(set([type(c) for c in e.components]) & set(with_components)):
+
+            entity_component_types = set([type(c) for c in e.components])
+
+            # Check if entity has all required Components
+            if len(set(with_components)) and not set(with_components).issubset(entity_component_types):
+                continue
+
+            # Check if entity dose not have the not allowed components
+            if len(set(without_components)) and set(without_components).issubset(entity_component_types):
                 continue
 
             query.append(e)
 
-        def wrapper(*_: Any, **__: Any):
+        def wrapper() -> None:
             return func(query)
 
         return wrapper

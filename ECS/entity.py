@@ -1,18 +1,16 @@
 # from typing import Any, Callable, Type
 from copy import deepcopy
 from typing import Iterable, Type
+from uuid import UUID, uuid4
 
 from .component import Component
-
-entities: set[Entity] = set()
 
 
 class Entity:
     __default_components__: Iterable[Component] = []
 
     def __init__(self, *components: Component) -> None:
-        entities.add(self)
-        self.id: int = len(entities)
+        self.id: UUID = uuid4()
 
         self.components: set[Component] = set()
 

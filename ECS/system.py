@@ -1,26 +1,29 @@
-from typing import Any, Callable, Type
+from typing import Any, Callable, Protocol, Type
 
 from .component import Component
-from .entity import Entity, entities
-from .resource import Resource, resources
+from .entity import Entity
+from .resource import Resource
 
 type SystemFunction = Callable[[Query[Any]], None]
 
 
+class APP_Proto(Protocol):
+    entities: set[Entity]
+    resources: set[Resource]
+    systems: set[SystemFunction]
+
+
 class Query[T: Entity = Entity]:
-    def __init__(self) -> None:
+    def __init__(self, app: APP_Proto) -> None:
         self.entities: set[T] = set()
         self.resources: dict[Type[Resource], Resource] = {}
+        self.app: APP_Proto = app
 
 
-class _System:
-    def __init__(self) -> None:
-        self.systems: set[SystemFunction] = set()
-
-    def with_component(self, *components: Type[Component]):
+class System:
+    @staticmethod
+    def with_component(*components: Type[Component]):
         def inner(func: SystemFunction) -> SystemFunction:
-            self.systems.add(func)
-
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
 
@@ -31,10 +34,9 @@ class _System:
 
         return inner
 
-    def without_component(self, *components: Type[Component]):
+    @staticmethod
+    def without_component(*components: Type[Component]):
         def inner(func: SystemFunction) -> SystemFunction:
-            self.systems.add(func)
-
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
 
@@ -45,10 +47,9 @@ class _System:
 
         return inner
 
-    def target_entity(self, entity: Type[Entity]):
+    @staticmethod
+    def target_entity(entity: Type[Entity]):
         def inner(func: SystemFunction) -> SystemFunction:
-            self.systems.add(func)
-
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
 
@@ -58,10 +59,9 @@ class _System:
 
         return inner
 
-    def with_resources(self, *resources: Type[Resource]):
+    @staticmethod
+    def with_resources(*resources: Type[Resource]):
         def inner(func: SystemFunction) -> SystemFunction:
-            self.systems.add(func)
-
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
 
@@ -71,9 +71,9 @@ class _System:
 
         return inner
 
-    def run_systems(self):
-        for system in self.systems:
-            query = Query()
+    def run_systems(self, app: APP_Proto):
+        for system in app.systems:
+            query = Query(app=app)
 
             metadata: dict[str, Any] = getattr(system, "metadata")
 
@@ -82,7 +82,7 @@ class _System:
             without_components: set[Type[Component]] = metadata.get("without_components", set())
             with_resources: set[Type[Resource]] | None = metadata.get("with_resources", None)
 
-            for entity in entities:
+            for entity in app.entities:
                 if target_entity:
                     if type(entity) != target_entity:
                         continue
@@ -98,12 +98,9 @@ class _System:
                 if with_resources:
                     [
                         query.resources.setdefault(type(x), x)
-                        for x in [r for r in resources if type(r) in with_resources]
+                        for x in [r for r in app.resources if type(r) in with_resources]
                     ]
 
                 query.entities.add(entity)
 
             system(query)
-
-
-System = _System()

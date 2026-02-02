@@ -1,7 +1,6 @@
 import random
 from typing import cast
 
-from ECS import System
 from src.components import Name
 
 from .components import *
@@ -26,8 +25,8 @@ def drain_health(query: Query):
         entity_health = entity.get_component(Health)
         entity_health.current_health -= 1
         if entity_health.current_health <= 0:
-            if not random.randint(0, 3):
-                entity.add_components(Died(p1))
+            if not random.randint(0, 1):
+                entity.add_components(Died(random.choice(list(query.app.entities))))
             entity.add_components(Died())
 
 
@@ -57,4 +56,4 @@ def clear_died_entities(query: Query):
             f"{f'{f"{entity_name}"} got killed {f"by {killer_name}!" if killer_name else "!"}' if killer else f'{entity_name} died!'}"
         )
 
-        entities.remove(entity)
+        query.app.entities.remove(entity)

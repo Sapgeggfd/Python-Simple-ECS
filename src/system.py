@@ -1,17 +1,23 @@
 from typing import Any, Callable, Type
 
 from .component import Component
-from .entity import Entity
+from .entity import Entity, entities
 
-type gen_func = Callable[..., Any]
-systems: set[gen_func] = set()
+type SystemFunction = Callable[[Query[Any]], None]
 
 
-class System:
-    @staticmethod
-    def with_component(*components: Type[Component]):
-        def inner(func: gen_func) -> gen_func:
-            systems.add(func)
+class Query[T: Entity = Any]:
+    def __init__(self) -> None:
+        self.result: set[T] = set()
+
+
+class _System:
+    def __init__(self) -> None:
+        self.systems: set[SystemFunction] = set()
+
+    def with_component(self, *components: Type[Component]):
+        def inner(func: SystemFunction) -> SystemFunction:
+            self.systems.add(func)
 
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
@@ -23,10 +29,9 @@ class System:
 
         return inner
 
-    @staticmethod
-    def without_component(*components: Type[Component]):
-        def inner(func: gen_func) -> gen_func:
-            systems.add(func)
+    def without_component(self, *components: Type[Component]):
+        def inner(func: SystemFunction) -> SystemFunction:
+            self.systems.add(func)
 
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
@@ -38,16 +43,43 @@ class System:
 
         return inner
 
-    @staticmethod
-    def target_entity(entity: Type[Entity]):
-        def inner(func: gen_func) -> gen_func:
-            systems.add(func)
+    def target_entity(self, entity: Type[Entity]):
+        def inner(func: SystemFunction) -> SystemFunction:
+            self.systems.add(func)
 
             if not hasattr(func, "metadata"):
                 setattr(func, "metadata", dict())
 
-            getattr(func, "metadata").setdefault("target_entity", Entity)
+            getattr(func, "metadata").setdefault("target_entity", entity)
 
             return func
 
         return inner
+
+    def run_systems(self):
+        for system in self.systems:
+            query = Query()
+
+            metadata: dict[str, Any] = getattr(system, "metadata")
+
+            target_entity: Type[Entity] | None = metadata.get("target_entity", None)
+            with_components: set[Type[Component]] = metadata.get("with_components", set())
+            without_components: set[Type[Component]] = metadata.get("without_components", set())
+
+            for entity in entities:
+                if type(entity) != target_entity:
+                    continue
+                if not with_components.issubset(set([type(c) for c in entity.components])):
+                    continue
+
+                if any(
+                    [True if ct in set([type(c) for c in entity.components]) else False for ct in without_components]
+                ):
+                    continue
+
+                query.result.add(entity)
+
+            system(query)
+
+
+System = _System()

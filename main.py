@@ -41,22 +41,23 @@ p2 = Player()
 p3 = Player()
 
 
-for comp in p1.components:
-    if isinstance(comp, Health):
-        comp.current = 20
-
-
 @System.with_component(Position, Velocity)
 @System.target_entity(Player)
-def movement_system(query: Query) -> None:
-    for player in players:
+def movement_system(query: Query[Player]) -> None:
+    print(query.result)
+    for player in query.result:
         player_pos = cast(Position, player.get_component(Position))
         player_vel = cast(Velocity, player.get_component(Velocity))
 
         player_pos.pos += player_vel.vel
 
 
-movement_system()
+System.run_systems()
+
+for e in entities:
+    print(e.components)
+
+System.run_systems()
 
 for e in entities:
     print(e.components)

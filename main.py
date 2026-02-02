@@ -46,27 +46,8 @@ for comp in p1.components:
         comp.current = 20
 
 
-class Test:
-    @staticmethod
-    def test():
-        def inner(func: Callable[..., Any]):
-            return func()
-
-        return inner
-
-    def with_components(self, *a: str):
-        return self
-
-
-t = Test()
-
-
-@t.test()
-@t.with_components()
-def asdf(): ...
-
-
-@system(Player, (Velocity, Position))
+@System.with_component(Position, Velocity)
+@System.target_entity(Player)
 def movement_system(players: list[Player]) -> None:
     for player in players:
         player_pos = cast(Position, player.get_component(Position))

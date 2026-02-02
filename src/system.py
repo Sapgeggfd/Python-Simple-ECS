@@ -1,37 +1,53 @@
-from typing import Callable, Iterable, Type
+from typing import Any, Callable, Type
 
 from .component import Component
-from .entity import Entity, entities
+from .entity import Entity
+
+type gen_func = Callable[..., Any]
+systems: set[gen_func] = set()
 
 
-def system[T: Entity](
-    entity: Type[T],
-    with_components: Iterable[Type[Component]] = (),
-    without_components: Iterable[Type[Component]] = (),
-):
-    def inner(func: Callable[..., None]) -> Callable[[], None]:
-        query: list[Entity] = []
+class System:
+    @staticmethod
+    def with_component(*components: Type[Component]):
+        def inner(func: gen_func) -> gen_func:
+            systems.add(func)
 
-        for e in entities:
-            # If not the type of the entity to query for skip
-            if not type(e) == entity:
-                continue
+            if not hasattr(func, "metadata"):
+                setattr(func, "metadata", dict())
 
-            entity_component_types = set([type(c) for c in e.components])
+            x: set[Type[Component]] = getattr(func, "metadata").setdefault("with_components", set())
+            [x.add(c) for c in components]
 
-            # Check if entity has all required Components
-            if len(set(with_components)) and not set(with_components).issubset(entity_component_types):
-                continue
+            return func
 
-            # Check if entity dose not have the not allowed components
-            if len(set(without_components)) and set(without_components).issubset(entity_component_types):
-                continue
+        return inner
 
-            query.append(e)
+    @staticmethod
+    def without_component(*components: Type[Component]):
+        def inner(func: gen_func) -> gen_func:
+            systems.add(func)
 
-        def wrapper() -> None:
-            return func(query)
+            if not hasattr(func, "metadata"):
+                setattr(func, "metadata", dict())
 
-        return wrapper
+            x: set[Type[Component]] = getattr(func, "metadata").setdefault("without_components", set())
+            [x.add(c) for c in components]
 
-    return inner
+            return func
+
+        return inner
+
+    @staticmethod
+    def target_entity(entity: Type[Entity]):
+        def inner(func: gen_func) -> gen_func:
+            systems.add(func)
+
+            if not hasattr(func, "metadata"):
+                setattr(func, "metadata", dict())
+
+            getattr(func, "metadata").setdefault("target_entity", Entity)
+
+            return func
+
+        return inner

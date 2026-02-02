@@ -9,11 +9,17 @@ class Vec3:
         self.y: float = y
         self.z: float = z
 
-    def __add__(self, other: Vec3) -> Vec3:
-        if not isinstance(other, Vec3):  # type: ignore
-            raise TypeError()
+    def __add__(self, other: Vec3 | int | float) -> Vec3:
+        if isinstance(other, Vec3):
+            return Vec3(self.x + other.x, self.y + other.y, self.z + other.z)
+        if isinstance(other, int) or isinstance(other, float):  # type: ignore
+            return Vec3(self.x + other, self.y + other, self.z + other)
 
-        return Vec3(self.x + other.x, self.y + other.y, self.z + other.z)
+    def __mul__(self, other: Vec3 | int | float) -> Vec3:
+        if isinstance(other, Vec3):
+            return Vec3(self.x * other.x, self.y * other.y, self.z * other.z)
+        if isinstance(other, int) or isinstance(other, float):  # type: ignore
+            return Vec3(self.x * other, self.y * other, self.z * other)
 
     def __repr__(self) -> str:
         return f"Vec3{self.x, self.y, self.z}"
@@ -32,24 +38,34 @@ class Velocity(Component):
     vel: Vec3 = Vec3(0, 0, 0)
 
 
+class Time(Resource):
+    dt: float = 0.8
+
+
 class Player(Entity):
     __default_components__ = [Health(20, 10), Position()]
 
 
+class Mob(Entity): ...
+
+
+Time()
+
 p1 = Player(Velocity(Vec3(1, 2, 3)))
 p2 = Player()
 p3 = Player()
+m1 = Mob(Position(), Velocity(Vec3(0, 1, 0)))
 
 
 @System.with_component(Position, Velocity)
-@System.target_entity(Player)
-def movement_system(query: Query[Player]) -> None:
-    print(query.result)
-    for player in query.result:
-        player_pos = cast(Position, player.get_component(Position))
-        player_vel = cast(Velocity, player.get_component(Velocity))
+@System.with_resources(Time)
+def movement_system(query: Query) -> None:
+    time = cast(Time, query.resources.get(Time))
+    for entity in query.result:
+        entity_pos = cast(Position, entity.get_component(Position))
+        entity_vel = cast(Velocity, entity.get_component(Velocity))
 
-        player_pos.pos += player_vel.vel
+        entity_pos.pos += entity_vel.vel * time.dt
 
 
 System.run_systems()

@@ -2,6 +2,7 @@ from typing import Any, Callable, Type
 
 from .component import Component
 from .entity import Entity, entities
+from .resource import Resource, resources
 
 type SystemFunction = Callable[[Query[Any]], None]
 
@@ -9,6 +10,7 @@ type SystemFunction = Callable[[Query[Any]], None]
 class Query[T: Entity = Any]:
     def __init__(self) -> None:
         self.result: set[T] = set()
+        self.resources: dict[Type[Resource], Resource] = {}
 
 
 class _System:
@@ -56,6 +58,19 @@ class _System:
 
         return inner
 
+    def with_resources(self, *resources: Type[Resource]):
+        def inner(func: SystemFunction) -> SystemFunction:
+            self.systems.add(func)
+
+            if not hasattr(func, "metadata"):
+                setattr(func, "metadata", dict())
+
+            getattr(func, "metadata").setdefault("with_resources", set(resources))
+
+            return func
+
+        return inner
+
     def run_systems(self):
         for system in self.systems:
             query = Query()
@@ -65,10 +80,13 @@ class _System:
             target_entity: Type[Entity] | None = metadata.get("target_entity", None)
             with_components: set[Type[Component]] = metadata.get("with_components", set())
             without_components: set[Type[Component]] = metadata.get("without_components", set())
+            with_resources: set[Type[Resource]] | None = metadata.get("with_resources", None)
 
             for entity in entities:
-                if type(entity) != target_entity:
-                    continue
+                if target_entity:
+                    if type(entity) != target_entity:
+                        continue
+
                 if not with_components.issubset(set([type(c) for c in entity.components])):
                     continue
 
@@ -76,6 +94,12 @@ class _System:
                     [True if ct in set([type(c) for c in entity.components]) else False for ct in without_components]
                 ):
                     continue
+
+                if with_resources:
+                    [
+                        query.resources.setdefault(type(x), x)
+                        for x in [r for r in resources if type(r) in with_resources]
+                    ]
 
                 query.result.add(entity)
 

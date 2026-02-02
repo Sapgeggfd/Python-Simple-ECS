@@ -48,7 +48,7 @@ for comp in p1.components:
 
 @System.with_component(Position, Velocity)
 @System.target_entity(Player)
-def movement_system(players: list[Player]) -> None:
+def movement_system(query: Query) -> None:
     for player in players:
         player_pos = cast(Position, player.get_component(Position))
         player_vel = cast(Velocity, player.get_component(Velocity))

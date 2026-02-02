@@ -32,10 +32,11 @@ class Entity:
             if component in self.components:
                 self.components.remove(component)
 
-    def get_component[T: Component](self, component_type: Type[T]) -> T | None:
+    def get_component[T: Component](self, component_type: Type[T]) -> T:
         for component in self.components:
             if type(component) == component_type:
                 return component
+        raise ValueError(f"Entity is missing Component of type {component_type}")
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}[id={self.id}, {', '.join([c.__class__.__name__ for c in self.components])}]"

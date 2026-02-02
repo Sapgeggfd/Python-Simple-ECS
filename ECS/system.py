@@ -7,9 +7,9 @@ from .resource import Resource, resources
 type SystemFunction = Callable[[Query[Any]], None]
 
 
-class Query[T: Entity = Any]:
+class Query[T: Entity = Entity]:
     def __init__(self) -> None:
-        self.result: set[T] = set()
+        self.entities: set[T] = set()
         self.resources: dict[Type[Resource], Resource] = {}
 
 
@@ -101,7 +101,7 @@ class _System:
                         for x in [r for r in resources if type(r) in with_resources]
                     ]
 
-                query.result.add(entity)
+                query.entities.add(entity)
 
             system(query)
 

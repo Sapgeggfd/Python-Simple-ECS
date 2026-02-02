@@ -54,7 +54,7 @@ def clear_died_entities(query: Query):
                     killer_name = str(killer.id)
 
         print(
-            f"{f'{f"{entity_name}"} got killed {f"by {killer_name}" if killer_name else ""}' if killer else f'{entity_name} died!'}"
+            f"{f'{f"{entity_name}"} got killed {f"by {killer_name}!" if killer_name else "!"}' if killer else f'{entity_name} died!'}"
         )
 
         entities.remove(entity)
